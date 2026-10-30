@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block auth_content %}
+<section class="auth-card">
+  <p class="eyebrow">WELCOME BACK</p>
+  <h1>Sign in to your class</h1>
+  <p class="muted">Pick up where you left off.</p>
+  <form method="post" class="stack-form">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+    <label>Username {{ form.username }}</label>
+    <label>Password {{ form.password }}</label>
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button class="button primary wide" type="submit">Sign in</button>
+  </form>
+  <p class="auth-foot">New to Classroom? <a href="{% url 'register' %}">Create a student account</a></p>
+</section>
+{% endblock %}

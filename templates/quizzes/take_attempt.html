@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{{ attempt.quiz.title }}{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">{{ attempt.quiz.course.name }}</p><h1>{{ attempt.quiz.title }}</h1><p class="muted">Attempt {{ attempt.attempt_number }} of {{ attempt.quiz.max_attempts }} · {{ attempt.quiz.total_points }} points total</p></div>{% if deadline %}<div class="timer-card"><span>Time remaining</span><strong id="countdown" data-deadline="{{ deadline|date:'c' }}">--:--</strong></div>{% endif %}</div>
+{% if attempt.quiz.description %}<div class="notice">{{ attempt.quiz.description|linebreaksbr }}</div>{% endif %}
+<form method="post" action="{% url 'submit_attempt' attempt.id %}" data-save-url="{% url 'save_attempt' attempt.id %}" enctype="multipart/form-data" id="attempt-form">{% csrf_token %}
+  {% for question in questions %}
+  <fieldset class="answer-card">
+    <legend>{{ forloop.counter }}. {{ question.prompt }} <span class="points">· {{ question.points }} point{{ question.points|pluralize }}</span></legend>
+    {% if question.kind == 'multiple' %}
+      {% for option in question.options %}<label class="choice"><input type="radio" name="answer_{{ question.id }}" value="{{ option }}" required {% if question.saved_answer and question.saved_answer.text == option %}checked{% endif %}>{{ option }}</label>{% endfor %}
+    {% elif question.kind == 'short' %}
+      <input class="text-answer" type="text" name="answer_{{ question.id }}" required maxlength="10000" value="{{ question.saved_answer.text|default:'' }}" placeholder="Type your answer">
+    {% elif question.kind == 'essay' %}
+      <textarea class="text-answer" name="answer_{{ question.id }}" rows="6" required maxlength="10000" placeholder="Write your response…">{{ question.saved_answer.text|default:'' }}</textarea>
+    {% elif question.kind == 'upload' %}
+      {% with answer=question.saved_answer %}
+      {% if answer and answer.upload %}<p class="muted">Current upload: <a href="{% url 'download_answer' answer.id %}">{{ answer.upload.name|cut:"submissions/" }}</a></p>{% endif %}
+      {% endwith %}
+      <input class="text-answer" type="file" name="answer_{{ question.id }}" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" {% if not question.saved_answer.upload %}required{% endif %}>
+      <span class="field-hint">JPG, PNG, WebP, or PDF · 8 MB per file · 12 MB total per attempt</span>
+    {% endif %}
+  </fieldset>
+  {% endfor %}
+  <div class="form-actions"><a class="button leave-attempt" href="{% url 'dashboard' %}">Leave attempt</a><span id="save-status" class="save-status" role="status" aria-live="polite">Answers save automatically.</span><button class="button primary" type="submit" onclick="return confirm('Submit this attempt? You cannot change your answers afterward.')">Submit answers</button></div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const clock = document.getElementById('countdown');
+  const form = document.getElementById('attempt-form');
+  const deadline = clock ? new Date(clock.dataset.deadline).getTime() : null;
+  const status = document.getElementById('save-status');
+  let revision = 0;
+  let savedRevision = 0;
+  let saveTimer;
+  let saveQueue = Promise.resolve(true);
+
+  const save = () => {
+    clearTimeout(saveTimer);
+    const revisionToSave = revision;
+    const data = new FormData(form);
+    const operation = saveQueue.catch(() => false).then(async () => {
+      status.textContent = 'Saving answers…';
+      const response = await fetch(form.dataset.saveUrl, {
+        method: 'POST',
+        body: data,
+        credentials: 'same-origin'
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save your answers.');
+      savedRevision = Math.max(savedRevision, revisionToSave);
+      status.textContent = savedRevision < revision ? 'Saving answers…' : 'All changes saved.';
+      return true;
+    }).catch(error => {
+      status.textContent = error.message || 'Answers could not be saved.';
+      return false;
+    });
+    saveQueue = operation;
+    return operation;
+  };
+
+  const scheduleSave = () => {
+    revision += 1;
+    status.textContent = 'Unsaved changes…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 400);
+  };
+
+  form.addEventListener('input', scheduleSave);
+  form.addEventListener('change', scheduleSave);
+  form.addEventListener('submit', async event => {
+    if (form.dataset.skipSave === 'true') return;
+    event.preventDefault();
+    const submitter = event.submitter;
+    let saved = await save();
+    while (saved && savedRevision < revision) saved = await save();
+    if (!saved) return;
+    form.dataset.skipSave = 'true';
+    form.requestSubmit(submitter);
+  });
+
+  document.querySelector('.leave-attempt').addEventListener('click', async event => {
+    if (savedRevision === revision && !saveTimer) return;
+    event.preventDefault();
+    const destination = event.currentTarget.href;
+    let saved = await save();
+    while (saved && savedRevision < revision) saved = await save();
+    if (saved) window.location.assign(destination);
+  });
+
+  if (!clock) return;
+  let submitted = false;
+  const tick = () => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      clock.textContent = '00:00';
+      clock.classList.add('expired');
+      if (!submitted) {
+        submitted = true;
+        form.submit();
+      }
+      return;
+    }
+    const minutes = Math.floor(remaining / 60000);
+    const seconds = Math.floor((remaining % 60000) / 1000);
+    clock.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    if (remaining < 60000) clock.classList.add('expired');
+    setTimeout(tick, 1000);
+  };
+  tick();
+})();
+</script>
+{% endblock %}

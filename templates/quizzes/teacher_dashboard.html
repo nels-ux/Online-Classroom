@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Teacher dashboard{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">TEACHER WORKSPACE</p><h1>Welcome, {{ user.first_name|default:user.username }}</h1><p class="muted">Manage classes, publish assignments, and review student work.</p></div>
+  <a class="button primary" href="{% url 'create_quiz' %}">＋ Create a quiz</a>
+</div>
+<section class="stats-grid">
+  <article class="stat-card"><span>Classes</span><strong>{{ courses|length }}</strong></article>
+  <article class="stat-card"><span>Published quizzes</span><strong>{{ published_count }}</strong></article>
+  <article class="stat-card"><span>Awaiting grading</span><strong>{{ pending_count }}</strong></article>
+  <article class="stat-card"><span>Student submissions</span><strong>{{ attempts|length }}</strong></article>
+</section>
+<section class="panel">
+  <div class="panel-heading"><h2>Your classes</h2><a class="button small" href="{% url 'courses' %}">Manage classes</a></div>
+  {% if courses %}<div class="course-grid">{% for course in courses %}<article class="course-card"><span class="eyebrow">CLASS</span><h3>{{ course.name }}</h3><p class="muted">{{ course.student_count }} student{{ course.student_count|pluralize }} · {{ course.quiz_count }} {% if course.quiz_count == 1 %}quiz{% else %}quizzes{% endif %}</p><div class="join-code">Join code <strong>{{ course.join_code }}</strong></div></article>{% endfor %}</div>
+  {% else %}<div class="empty"><strong>Create your first class</strong><p>Set up a class to enroll students and assign quizzes.</p><a class="button primary" href="{% url 'courses' %}">Create a class</a></div>{% endif %}
+</section>
+<section class="panel section-gap">
+  <div class="panel-heading"><h2>Recent quizzes</h2><a class="button small" href="{% url 'create_quiz' %}">＋ New quiz</a></div>
+  {% if quizzes %}<div class="quiz-list">{% for quiz in quizzes %}<article class="quiz-row"><div class="quiz-info"><div class="quiz-title-line"><h3>{{ quiz.title }}</h3><span class="badge {{ quiz.status }}">{{ quiz.get_status_display }}</span></div><p>{{ quiz.course.name }} · {{ quiz.questions.count }} question{{ quiz.questions.count|pluralize }} · {% if quiz.due_at %}Due {{ quiz.due_at|date:"M j, Y, g:i A" }}{% else %}No due date{% endif %}</p></div><div class="actions">{% if quiz.status == 'draft' %}<a class="button small" href="{% url 'edit_quiz' quiz.id %}">Edit</a><form method="post" action="{% url 'publish_quiz' quiz.id %}">{% csrf_token %}<button class="button small primary" type="submit">Publish</button></form>{% else %}<a class="button small" href="{% url 'submissions' %}?course={{ quiz.course_id }}">Submissions</a>{% endif %}</div></article>{% endfor %}</div>
+  {% else %}<div class="empty"><strong>No quizzes yet</strong><p>Create a quiz and save it as a draft or publish it for a class.</p></div>{% endif %}
+</section>
+<section class="panel section-gap">
+  <div class="panel-heading"><h2>Latest submissions</h2><a class="button small" href="{% url 'submissions' %}">View all</a></div>
+  {% if attempts %}<div class="table-wrap"><table><thead><tr><th>Student</th><th>Quiz</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody>{% for attempt in attempts %}<tr><td>{{ attempt.student.get_full_name|default:attempt.student.username }}</td><td>{{ attempt.quiz.title }}</td><td>{{ attempt.submitted_at|date:"M j, Y, g:i A" }}</td><td><span class="badge {{ attempt.status }}">{{ attempt.get_status_display }}</span></td><td><a class="button small" href="{% url 'grade_attempt' attempt.id %}">Review</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty">Submissions will appear when students complete a quiz.</div>{% endif %}
+</section>
+{% endblock %}

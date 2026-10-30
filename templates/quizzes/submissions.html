@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{% if teacher %}Submissions{% else %}My submissions{% endif %}{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">{% if teacher %}TEACHER WORKSPACE{% else %}YOUR WORK{% endif %}</p><h1>{% if teacher %}Submissions{% else %}My submissions{% endif %}</h1><p class="muted">{% if teacher %}Review student work, grade responses, and export your class results.{% else %}Track submission status and check the grades your teacher has released.{% endif %}</p></div>
+  {% if teacher %}<a class="button" href="{% url 'export_submissions' %}{% if selected_course %}?course={{ selected_course }}{% endif %}">↓ Export CSV</a>{% endif %}
+</div>
+{% if teacher %}
+<section class="panel">
+  <div class="panel-heading"><h2>All class submissions</h2><form method="get" class="filter-form"><label class="sr-only" for="courseFilter">Filter by class</label><select name="course" id="courseFilter" onchange="this.form.submit()"><option value="">All classes</option>{% for course in courses %}<option value="{{ course.id }}" {% if selected_course == course.id|stringformat:"s" %}selected{% endif %}>{{ course.name }}</option>{% endfor %}</select></form></div>
+  {% if attempts %}<div class="table-wrap"><table><thead><tr><th>Student</th><th>Quiz</th><th>Attempt</th><th>Submitted</th><th>Status</th><th>Score</th><th></th></tr></thead><tbody>{% for attempt in attempts %}<tr><td>{{ attempt.student.get_full_name|default:attempt.student.username }}</td><td>{{ attempt.quiz.title }}</td><td>#{{ attempt.attempt_number }}</td><td>{% if attempt.submitted_at %}{{ attempt.submitted_at|date:"M j, Y, g:i A" }}{% else %}In progress{% endif %}</td><td><span class="badge {{ attempt.status }}">{{ attempt.get_status_display }}</span></td><td>{% if attempt.score is not None %}{{ attempt.score }} / {{ attempt.quiz.total_points }}{% else %}—{% endif %}</td><td>{% if attempt.status != 'in_progress' %}<a class="button small" href="{% url 'grade_attempt' attempt.id %}">{% if attempt.status == 'graded' %}View / edit grade{% else %}Grade{% endif %}</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty"><strong>No submissions yet</strong><p>Student attempts will appear here when work is submitted.</p></div>{% endif %}
+</section>
+{% else %}
+<section class="panel">
+  <div class="panel-heading"><h2>My attempts</h2></div>
+  {% if attempts %}<div class="table-wrap"><table><thead><tr><th>Quiz</th><th>Class</th><th>Attempt</th><th>Submitted</th><th>Status</th><th>Score</th></tr></thead><tbody>{% for attempt in attempts %}<tr><td>{{ attempt.quiz.title }}</td><td>{{ attempt.quiz.course.name }}</td><td>#{{ attempt.attempt_number }}</td><td>{% if attempt.submitted_at %}{{ attempt.submitted_at|date:"M j, Y, g:i A" }}{% else %}In progress{% endif %}</td><td><span class="badge {{ attempt.status }}">{{ attempt.get_status_display }}</span></td><td>{% if attempt.score is not None %}{{ attempt.score }} / {{ attempt.quiz.total_points }}{% else %}Awaiting review{% endif %}{% if attempt.feedback %}<details class="feedback"><summary>Teacher feedback</summary>{{ attempt.feedback|linebreaksbr }}</details>{% endif %}</td></tr>
+  {% if attempt.status == 'in_progress' %}<tr><td colspan="6"><a class="button small primary" href="{% url 'take_attempt' attempt.id %}">Continue attempt</a></td></tr>{% endif %}
+  {% for answer in attempt.answers.all %}{% if answer.feedback %}<tr><td colspan="6"><div class="answer-feedback"><strong>{{ answer.question.prompt }}</strong><br>{{ answer.feedback|linebreaksbr }}</div></td></tr>{% endif %}{% endfor %}
+  {% endfor %}</tbody></table></div>{% else %}<div class="empty"><strong>No submitted work yet</strong><p>Complete an assigned quiz and your attempts will appear here.</p></div>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

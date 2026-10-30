@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Grade submission{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">{{ attempt.quiz.course.name }}</p><h1>Review submission</h1><p class="muted">{{ attempt.student.get_full_name|default:attempt.student.username }} · {{ attempt.quiz.title }} · Attempt {{ attempt.attempt_number }}</p></div><a class="button" href="{% url 'submissions' %}">Back to submissions</a></div>
+<form method="post" class="panel panel-pad">{% csrf_token %}
+  {% for question in questions %}
+  <section class="answer-card grade-card">
+    <h2>{{ forloop.counter }}. {{ question.prompt }}</h2><p class="muted">Maximum {{ question.points }} point{{ question.points|pluralize }} · {{ question.get_kind_display }}</p>
+    {% if question.answer.upload %}<p><a class="button small" href="{% url 'download_answer' question.answer.id %}">Download student file</a></p>{% endif %}
+    <div class="student-answer">{% if question.answer.text %}{{ question.answer.text|linebreaksbr }}{% elif question.answer.upload %}Student uploaded a file.{% else %}<span class="muted">No response.</span>{% endif %}</div>
+    <div class="form-grid grade-fields"><label class="field">Points awarded<input type="number" name="points_{{ question.id }}" min="0" max="{{ question.points }}" step="0.5" required value="{{ question.answer.points_awarded|default_if_none:'' }}"></label><label class="field">Feedback for this answer<textarea name="feedback_{{ question.id }}" rows="2" maxlength="5000">{{ question.answer.feedback }}</textarea></label></div>
+  </section>
+  {% endfor %}
+  <div class="form-actions"><a class="button" href="{% url 'submissions' %}">Cancel</a><button class="button primary" type="submit">Save and release grade</button></div>
+</form>
+{% endblock %}

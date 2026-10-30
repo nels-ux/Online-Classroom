@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Student dashboard{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">STUDENT WORKSPACE</p><h1>Welcome, {{ user.first_name|default:user.username }}</h1><p class="muted">Your classes, assignments, and submitted work in one place.</p></div><a class="button" href="{% url 'courses' %}">Join a class</a></div>
+<section class="stats-grid">
+  <article class="stat-card"><span>My classes</span><strong>{{ enrollments|length }}</strong></article>
+  <article class="stat-card"><span>Available quizzes</span><strong>{{ quizzes|length }}</strong></article>
+  <article class="stat-card"><span>Submitted attempts</span><strong>{{ attempts|length }}</strong></article>
+  <article class="stat-card"><span>Account</span><strong class="small-stat">{{ user.username }}</strong></article>
+</section>
+<section class="panel">
+  <div class="panel-heading"><h2>Available quizzes</h2><a class="button small" href="{% url 'submissions' %}">My submissions</a></div>
+  {% if quizzes %}<div class="quiz-list">{% for quiz in quizzes %}
+    <article class="quiz-row"><div class="quiz-info"><div class="quiz-title-line"><h3>{{ quiz.title }}</h3><span class="badge published">Published</span></div><p>{{ quiz.course.name }} · {{ quiz.questions.count }} question{{ quiz.questions.count|pluralize }} · {% if quiz.time_limit_minutes %}{{ quiz.time_limit_minutes }} minute limit · {% endif %}{% if quiz.due_at %}Due {{ quiz.due_at|date:"M j, Y, g:i A" }}{% else %}No due date{% endif %}</p><p class="attempt-note">{{ quiz.attempts_remaining }} of {{ quiz.max_attempts }} attempt{{ quiz.max_attempts|pluralize }} remaining</p></div>
+      <div class="actions"><form method="post" action="{% url 'start_attempt' quiz.id %}">{% csrf_token %}<button class="button small primary" type="submit" {% if quiz.attempts_remaining == 0 or quiz.due_at and quiz.due_at < now %}disabled{% endif %}>Start quiz</button></form></div>
+    </article>
+  {% endfor %}</div>{% else %}<div class="empty"><strong>No quizzes available yet</strong><p>Join a class with the code provided by your teacher.</p><a class="button primary" href="{% url 'courses' %}">Join a class</a></div>{% endif %}
+</section>
+<section class="panel section-gap">
+  <div class="panel-heading"><h2>Recent work</h2><a class="button small" href="{% url 'submissions' %}">All submissions</a></div>
+  {% if attempts %}<div class="table-wrap"><table><thead><tr><th>Quiz</th><th>Attempt</th><th>Submitted</th><th>Status</th><th>Score</th></tr></thead><tbody>{% for attempt in attempts %}<tr><td>{{ attempt.quiz.title }}</td><td>#{{ attempt.attempt_number }}</td><td>{% if attempt.submitted_at %}{{ attempt.submitted_at|date:"M j, Y, g:i A" }}{% else %}In progress{% endif %}</td><td><span class="badge {{ attempt.status }}">{{ attempt.get_status_display }}</span></td><td>{% if attempt.score is not None %}{{ attempt.score }} / {{ attempt.quiz.total_points }}{% else %}Pending{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty">Your submissions will appear here.</div>{% endif %}
+</section>
+{% endblock %}

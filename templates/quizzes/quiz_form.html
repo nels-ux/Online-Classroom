@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}{% if new_quiz %}Create quiz{% else %}Edit draft{% endif %}{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h1>{% if new_quiz %}Create a quiz{% else %}Edit draft{% endif %}</h1><p class="muted">Published quizzes are locked so students’ active assignments do not change.</p></div><a class="button" href="{% url 'dashboard' %}">Cancel</a></div>
+{% if not courses %}<section class="panel empty"><strong>Create a class first</strong><p>Quizzes are assigned to a class. Create one before setting up an assignment.</p><a class="button primary" href="{% url 'courses' %}">Go to classes</a></section>
+{% else %}
+<form method="post" class="panel panel-pad" id="quiz-builder">{% csrf_token %}
+  <div class="form-grid">
+    <label class="field full">Quiz title<input name="title" maxlength="160" required value="{{ quiz.title|default:'' }}" placeholder="e.g. Algebra foundations"></label>
+    <label class="field full">Instructions <span class="muted">(optional)</span><textarea name="description" rows="3" placeholder="What should students know before they begin?">{{ quiz.description|default:'' }}</textarea></label>
+    <label class="field">Class<select name="course" required>{% for course in courses %}<option value="{{ course.id }}" {% if quiz.course_id == course.id %}selected{% endif %}>{{ course.name }}</option>{% endfor %}</select></label>
+    <label class="field">Due date and time <span class="muted">(optional)</span><input type="datetime-local" name="due_at" value="{% if quiz.due_at %}{{ quiz.due_at|date:'Y-m-d\\TH:i' }}{% endif %}"></label>
+    <label class="field">Maximum attempts<input type="number" name="max_attempts" min="1" max="20" required value="{{ quiz.max_attempts|default:1 }}"></label>
+    <label class="field">Time limit in minutes <span class="muted">(0 = no limit)</span><input type="number" name="time_limit_minutes" min="0" max="480" value="{{ quiz.time_limit_minutes|default:0 }}"></label>
+  </div>
+  <section class="question-section">
+    <div class="section-title"><div><h2>Questions</h2><p class="muted">Multiple-choice and short-answer questions can be auto-graded.</p></div><button class="button small" id="add-question" type="button">＋ Add question</button></div>
+    <div id="question-list">
+      {% if quiz %}
+        {% for question in quiz.questions.all %}
+        <fieldset class="question-editor">
+          <div class="question-editor-head"><legend>Question {{ forloop.counter }}</legend><button class="remove-question" type="button" aria-label="Remove question">Remove</button></div>
+          <label class="field">Prompt<textarea name="question_prompt" rows="2" required maxlength="1000">{{ question.prompt }}</textarea></label>
+          <div class="form-grid question-settings"><label class="field">Question type<select name="question_type">{% for value,label in question_types %}<option value="{{ value }}" {% if question.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><label class="field">Points<input name="question_points" type="number" min="1" max="1000" value="{{ question.points }}" required></label></div>
+          <label class="field options-field">Answer options <span class="muted">One choice per line</span><textarea name="question_options" rows="3" placeholder="Choice one&#10;Choice two">{% for option in question.options %}{{ option }}{% if not forloop.last %}&#10;{% endif %}{% endfor %}</textarea></label>
+          <label class="field correct-field">Correct answer<input name="question_correct" value="{{ question.correct_answer }}" maxlength="500" placeholder="Must exactly match an option"></label>
+        </fieldset>
+        {% endfor %}
+      {% else %}
+        <fieldset class="question-editor">
+          <div class="question-editor-head"><legend>Question 1</legend><button class="remove-question" type="button" aria-label="Remove question">Remove</button></div>
+          <label class="field">Prompt<textarea name="question_prompt" rows="2" required maxlength="1000" placeholder="Write your question…"></textarea></label>
+          <div class="form-grid question-settings"><label class="field">Question type<select name="question_type">{% for value,label in question_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label><label class="field">Points<input name="question_points" type="number" min="1" max="1000" value="1" required></label></div>
+          <label class="field options-field">Answer options <span class="muted">One choice per line</span><textarea name="question_options" rows="3" placeholder="Choice one&#10;Choice two"></textarea></label>
+          <label class="field correct-field">Correct answer<input name="question_correct" maxlength="500" placeholder="Must exactly match an option"></label>
+        </fieldset>
+      {% endif %}
+    </div>
+  </section>
+  <div class="form-actions"><a class="button" href="{% url 'dashboard' %}">Cancel</a><button class="button" type="submit" name="intent" value="draft">Save draft</button><button class="button primary" type="submit" name="intent" value="publish">Publish quiz</button></div>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const list = document.getElementById('question-list');
+  if (!list) return;
+  const typeOptions = [
+    ['multiple', 'Multiple choice'],
+    ['short', 'Short answer'],
+    ['essay', 'Essay'],
+    ['upload', 'Image or file upload']
+  ];
+  const updateQuestionLabels = () => {
+    list.querySelectorAll('.question-editor').forEach((editor, index) => {
+      editor.querySelector('legend').textContent = `Question ${index + 1}`;
+    });
+  };
+  const updateQuestionType = (editor) => {
+    const type = editor.querySelector('[name="question_type"]').value;
+    const multiple = type === 'multiple';
+    const short = type === 'short';
+    editor.querySelector('.options-field').hidden = !multiple;
+    editor.querySelector('.correct-field').hidden = !(multiple || short);
+    const options = editor.querySelector('[name="question_options"]');
+    const correct = editor.querySelector('[name="question_correct"]');
+    options.required = multiple;
+    correct.required = multiple || short;
+    correct.placeholder = multiple ? 'Must exactly match one option' : 'Expected short answer';
+  };
+  list.querySelectorAll('.question-editor').forEach(editor => {
+    editor.querySelector('[name="question_type"]').addEventListener('change', () => updateQuestionType(editor));
+    updateQuestionType(editor);
+  });
+  document.getElementById('add-question').addEventListener('click', () => {
+    if (list.querySelectorAll('.question-editor').length >= 30) return;
+    const fieldset = document.createElement('fieldset');
+    fieldset.className = 'question-editor';
+    fieldset.innerHTML = `<div class="question-editor-head"><legend></legend><button class="remove-question" type="button">Remove</button></div>
+      <label class="field">Prompt<textarea name="question_prompt" rows="2" required maxlength="1000" placeholder="Write your question…"></textarea></label>
+      <div class="form-grid question-settings"><label class="field">Question type<select name="question_type">${typeOptions.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label><label class="field">Points<input name="question_points" type="number" min="1" max="1000" value="1" required></label></div>
+      <label class="field options-field">Answer options <span class="muted">One choice per line</span><textarea name="question_options" rows="3" placeholder="Choice one&#10;Choice two"></textarea></label>
+      <label class="field correct-field">Correct answer<input name="question_correct" maxlength="500"></label>`;
+    list.appendChild(fieldset);
+    fieldset.querySelector('[name="question_type"]').addEventListener('change', () => updateQuestionType(fieldset));
+    fieldset.querySelector('.remove-question').addEventListener('click', () => {
+      if (list.querySelectorAll('.question-editor').length > 1) fieldset.remove();
+      updateQuestionLabels();
+    });
+    updateQuestionType(fieldset);
+    updateQuestionLabels();
+    fieldset.querySelector('[name="question_prompt"]').focus();
+  });
+  list.addEventListener('click', event => {
+    if (!event.target.classList.contains('remove-question')) return;
+    const editors = list.querySelectorAll('.question-editor');
+    if (editors.length > 1) event.target.closest('.question-editor').remove();
+    updateQuestionLabels();
+  });
+})();
+</script>
+{% endblock %}

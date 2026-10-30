@@ -1,0 +1,49 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <link rel="icon" href="data:,">
+  <title>{% block title %}Classroom{% endblock %} · Classroom</title>
+  <link rel="stylesheet" href="{% static 'quizzes/app.css' %}">
+</head>
+<body>
+{% if user.is_authenticated %}
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'dashboard' %}"><span class="brand-mark">C</span> classroom</a>
+      <div class="nav-label">Workspace</div>
+      <nav class="navigation" aria-label="Main navigation">
+        <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Overview</a>
+        <a href="{% url 'courses' %}" class="{% if request.resolver_match.url_name == 'courses' %}active{% endif %}">Classes</a>
+        {% if user.profile.role == 'teacher' %}
+          <a href="{% url 'create_quiz' %}">Create a quiz</a>
+        {% endif %}
+        <a href="{% url 'submissions' %}" class="{% if request.resolver_match.url_name == 'submissions' or request.resolver_match.url_name == 'grade_attempt' %}active{% endif %}">{% if user.profile.role == 'teacher' %}Submissions{% else %}My submissions{% endif %}</a>
+      </nav>
+      <div class="sidebar-account">
+        <strong>{{ user.get_full_name|default:user.username }}</strong>
+        <span>{{ user.profile.get_role_display }} account</span>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button" type="submit">Sign out</button></form>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><span class="role-pill">{{ user.profile.get_role_display }}</span><span class="avatar">{{ user.get_full_name|default:user.username|slice:":1"|upper }}</span><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button" type="submit">Sign out</button></form></header>
+      <div class="content">
+        {% if messages %}<div class="messages">{% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+{% else %}
+  <main class="auth-page">
+    <a class="brand auth-brand" href="{% url 'login' %}"><span class="brand-mark">C</span> classroom</a>
+    {% if messages %}<div class="messages">{% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% block auth_content %}{% endblock %}
+  </main>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

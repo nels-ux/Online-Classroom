@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Classes{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">YOUR CLASSROOM</p><h1>Classes</h1><p class="muted">{% if teacher %}Create a class and share its join code with students.{% else %}Join a class using the code provided by your teacher.{% endif %}</p></div></div>
+{% if teacher %}
+  <section class="panel panel-pad">
+    <h2>Create a class</h2>
+    <form method="post" action="{% url 'create_course' %}" class="inline-form">{% csrf_token %}<label class="sr-only" for="courseName">Class name</label><input id="courseName" name="name" maxlength="120" required placeholder="e.g. Biology · Period 4"><button class="button primary" type="submit">Create class</button></form>
+  </section>
+  <section class="panel section-gap"><div class="panel-heading"><h2>Your classes</h2></div>
+    {% if courses %}<div class="course-grid">{% for course in courses %}<article class="course-card"><span class="eyebrow">JOIN CODE</span><h3>{{ course.name }}</h3><div class="join-code"><strong>{{ course.join_code }}</strong></div><p class="muted">{{ course.student_count }} student{{ course.student_count|pluralize }} · {{ course.quiz_count }} {% if course.quiz_count == 1 %}quiz{% else %}quizzes{% endif %}</p></article>{% endfor %}</div>
+    {% else %}<div class="empty">You have not created a class yet.</div>{% endif %}
+  </section>
+{% else %}
+  <section class="panel panel-pad"><h2>Join a class</h2><form method="post" action="{% url 'join_course' %}" class="inline-form">{% csrf_token %}<label class="sr-only" for="joinCode">Class join code</label><input id="joinCode" name="join_code" maxlength="8" required placeholder="Enter your 8-character code" autocomplete="off"><button class="button primary" type="submit">Join class</button></form></section>
+  <section class="panel section-gap"><div class="panel-heading"><h2>My classes</h2></div>
+    {% if enrollments %}<div class="course-grid">{% for enrollment in enrollments %}<article class="course-card"><span class="eyebrow">CLASS</span><h3>{{ enrollment.course.name }}</h3><p class="muted">Teacher: {{ enrollment.course.teacher.get_full_name|default:enrollment.course.teacher.username }}</p><p class="muted">Joined {{ enrollment.joined_at|date:"M j, Y" }}</p></article>{% endfor %}</div>
+    {% else %}<div class="empty"><strong>No classes yet</strong><p>Enter the class code your teacher shared with you.</p></div>{% endif %}
+  </section>
+{% endif %}
+{% endblock %}
