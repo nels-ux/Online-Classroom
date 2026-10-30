@@ -36,7 +36,7 @@ Required production settings:
 
 - `DEBUG=0`
 - `SECRET_KEY`: a long, unique, randomly generated secret
-- `ALLOWED_HOSTS`: comma-separated deployed hostnames
+- `ALLOWED_HOSTS`: comma-separated deployed hostnames. On Vercel, the deployment and production hostnames supplied by Vercel are also allowed automatically.
 - `DATABASE_URL`: PostgreSQL connection URL
 - `AWS_STORAGE_BUCKET_NAME` and `AWS_S3_REGION_NAME`: optional private S3 bucket for uploaded work; provide credentials through the host's IAM role or standard AWS credential environment
 - `TIME_ZONE`: IANA time zone, for example `America/Los_Angeles`
