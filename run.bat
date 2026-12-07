@@ -36,11 +36,14 @@ if errorlevel 1 goto failed
 ".venv\Scripts\python.exe" manage.py migrate
 if errorlevel 1 goto failed
 echo.
-echo Classroom server starting at http://127.0.0.1:8000/
+echo Classroom server starting on this computer and your local network.
+echo On this computer: http://127.0.0.1:8000/
+echo On another device on the same Wi-Fi: http://192.168.1.62:8000/
+echo Do not expose this development server directly to the public internet.
 echo Create a teacher in another terminal with: .venv\Scripts\python.exe manage.py createsuperuser
 echo Student accounts can register from the sign-in page.
 echo Press Ctrl+C to stop the server.
-".venv\Scripts\python.exe" manage.py runserver 127.0.0.1:8000
+".venv\Scripts\python.exe" manage.py runserver 0.0.0.0:8000
 exit /b %errorlevel%
 
 :failed

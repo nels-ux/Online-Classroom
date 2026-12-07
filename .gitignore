@@ -5,3 +5,9 @@ classroom.sqlite3
 uploads/
 staticfiles/
 .env
+.env.local
+.env.*.local
+node_modules/
+.next/
+out/
+*.tsbuildinfo

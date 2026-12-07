@@ -14,7 +14,9 @@ if not SECRET_KEY:
 
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", "127.0.0.1,localhost,*" if DEBUG else ""
+    ).split(",")
     if host.strip()
 ]
 for variable in ("VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
